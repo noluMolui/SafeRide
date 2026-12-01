@@ -6,6 +6,11 @@ profiles, route and learner enrollment workflows, trip check-ins, trip history,
 and fee ledgers. The production web app is deployed at
 [saferide-rust.vercel.app](https://saferide-rust.vercel.app/).
 
+## Live Demo
+
+- **Production app:** [saferide-rust.vercel.app](https://saferide-rust.vercel.app/)
+- **Loom presentation:** [Watch the SafeRide project presentation](https://www.loom.com/share/c147634a203c498a8e9335084c3e2d01)
+
 SafeRide handles sensitive information about children. The deployed app and
 backend are real, and the app now includes password recovery, account deletion,
 and an in-app privacy notice. However, the notice still lacks the responsible
@@ -37,6 +42,27 @@ children's personal information until those release requirements are resolved.
 
 The app is built with React 18, TypeScript, Vite, React Router, Supabase
 (`@supabase/supabase-js`), and Tailwind CSS.
+
+## Current Validation Status
+
+Verified locally or during implementation:
+
+- 41 Vitest tests passing
+- 8 Playwright desktop/mobile browser tests passing
+- ESLint passing
+- TypeScript and production Vite build passing
+- Production bundle includes the SafeRide Supabase integration
+- `delete-account` Edge Function deployed as an ACTIVE Supabase function
+- Anonymous calls to `delete-account` return HTTP 401
+
+Not yet verified or requiring external configuration:
+
+- Local pgTAP suite is pending because the Docker PostgreSQL health check timed
+  out during startup
+- Hosted email delivery is pending custom SMTP and sender verification
+- The hosted password-recovery redirect allowlist needs verification
+- A synthetic end-to-end account-deletion smoke test still needs to pass
+- The privacy notice is awaiting responsible-party and legal review details
 
 ## Requirements
 
@@ -166,9 +192,39 @@ npx supabase link --project-ref <project-ref>
 npx supabase functions deploy delete-account
 ```
 
-Password recovery redirects to `/update-password`. Add that exact URL for each
-deployment domain to Supabase Auth's allowed redirect URLs, and configure a
-working email provider before relying on recovery emails.
+Password recovery redirects to `/update-password`. Add these URLs to Supabase
+Auth's allowed redirect URLs for the corresponding environment:
+
+- `http://127.0.0.1:5173/update-password` for local development
+- `http://localhost:5173/update-password` for local development
+- `https://saferide-rust.vercel.app/update-password` for production
+
+The signup confirmation redirect should likewise include:
+
+- `https://saferide-rust.vercel.app/login`
+
+### Custom SMTP setup
+
+For the capstone, Gmail SMTP can provide a temporary working email provider.
+You need a Gmail account with 2-Step Verification and a Google App Password.
+The normal Gmail password must not be entered into Supabase.
+
+In the Supabase Auth SMTP settings, enter:
+
+| Setting            | Value                                |
+| ------------------ | ------------------------------------ |
+| Enable custom SMTP | On                                   |
+| Sender email       | Your Gmail address                   |
+| Sender name        | `SafeRide`                           |
+| Host               | `smtp.gmail.com`                     |
+| Port               | `587`                                |
+| Username           | Your Gmail address                   |
+| Password           | The 16-character Google App Password |
+
+Keep SMTP credentials outside source control and out of Vite environment
+variables. A domain-based sender is better for launch; without a domain, Gmail
+is suitable for controlled testing only. Supabase's built-in email provider is
+limited to 2 emails per hour per project and is not suitable for repeated tests.
 
 ## Remaining release requirements
 
@@ -196,6 +252,39 @@ Do not use production for test signups or enter real child data until the
 remaining release requirements and relevant privacy, security, and operational
 checks have passed. Use synthetic data with the local Supabase stack in the
 meantime.
+
+## Synthetic Testing Policy
+
+- Use only fake names, addresses, phone numbers, medical notes, and email
+  addresses in local development and browser tests.
+- Never test privacy, enrollment, trip, or fee behavior with real children's
+  data outside an authorized pilot.
+- `supabase/seed.sql` currently contains no sample users or records.
+- Create temporary hosted accounts only for isolated smoke tests, and delete
+  them with the `delete-account` function or through an authorized admin process.
+- Do not place screenshots containing real learner, parent, driver, or document
+  details in pull requests or presentation materials.
+
+## Troubleshooting
+
+If the local Supabase stack becomes unhealthy:
+
+```powershell
+npx supabase stop --no-backup
+docker rm -f supabase_db_SafeRide
+npx supabase start
+```
+
+If Docker refuses the database container name, remove only the stale
+`supabase_db_SafeRide` container. If PostgreSQL remains unhealthy, inspect:
+
+```powershell
+docker logs --tail 80 supabase_db_SafeRide
+docker ps -a --format "{{.Names}} {{.Status}}"
+```
+
+Do not run `supabase db reset --remote` or the hosted reset command as a
+development shortcut.
 
 ## Project documentation
 
@@ -241,6 +330,12 @@ SafeRide is an information and record-keeping tool. It is not a transport operat
 ## Out of Scope for V1
 
 Live GPS tracking, in-app payments, school admin portals, native apps, and push/SMS/WhatsApp notifications. See PRD §6.6 for the full list.
+
+## Author
+
+- **Developer:** Noluthando Molui
+- **GitHub:** [noluMolui](https://github.com/noluMolui)
+- **Academic context:** Melsoft Academy capstone project
 
 ## License and Project Credit
 
